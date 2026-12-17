@@ -34,6 +34,7 @@ public final class Cfg {
     public static final String AUDIT_AT          = "audit_at";             // epoch ms, written LAST
     public static final String AUDIT_USES        = "audit_uses";           // key-set fingerprint
     public static final String AUDIT_LAST_ERR    = "audit_last_err";
+    public static final String AUDIT_MULTI       = "audit_multi";          // addresses signed 2+ times, last audit
     public static final String SAFE_REUSED       = "safe_reused";          // {"addr":..,"count":..}
     public static final String NOTIFY            = "notify";
     public static final String SCRIPT_ADDRESS    = "script_address";

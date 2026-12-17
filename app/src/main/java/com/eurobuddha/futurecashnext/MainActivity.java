@@ -378,9 +378,12 @@ public class MainActivity extends AppCompatActivity {
             detail = "Reading your stakes and keys from Minima Core.";
             colour = Design.DIM();
         } else if (atRisk > 0) {
+            // Red, not amber: one re-use is enough to forge (a stake was stolen that way on
+            // 2026-12-16), and the guardian only moves stakes — other funds there are the user's job.
             headline = "Watching — " + atRisk + " at-risk address" + (atRisk == 1 ? "" : "es");
-            detail = "Anything maturing onto a reused key is collected and swept to safety.";
-            colour = Design.WARN();
+            detail = "Anything maturing onto a reused key is collected and swept to safety. One re-use "
+                   + "is enough to forge: move any other funds on those addresses to a brand-new seed now.";
+            colour = Design.RED();
         } else if (!cfg.is(Cfg.AUTO_COLLECT_SAFE, false) && lastStatus.readySafeN > 0) {
             // "Protected" while collectible money sits untouched is the lie this card must not
             // tell: with auto-collect off, the guardian will NEVER take these — only rescue.
@@ -446,9 +449,14 @@ public class MainActivity extends AppCompatActivity {
                     + "set a fresh destination below.\n\n" + bad[0];
             colour = Design.RED();
         } else if (lastAudit != null && lastAudit.worstReuse > 0) {
-            msg = "⚠ Key-reuse risk detected (reused ×" + lastAudit.worstReuse + "). At-risk stakes "
-                    + "are collected and swept to your safe address.";
-            colour = lastAudit.worstReuse > 3 ? Design.RED() : Design.WARN();
+            // Any depth is red: one re-use is enough to forge (29,500 MINIMA stolen 2026-12-16).
+            msg = "⛔ Key re-use detected — move these funds now (worst case: re-used ×"
+                    + lastAudit.worstReuse + "). One re-use is enough to forge: the earlier signatures "
+                    + "are public in block-explorer archives, and on 16 Dec 2026 a matured FutureCash "
+                    + "stake was stolen from an address whose leaf had been re-used just once. At-risk "
+                    + "stakes are collected and swept to your safe address; move every other fund on "
+                    + "the affected addresses to a wallet from a brand-new seed.";
+            colour = Design.RED();
         } else if (riskRecorded == null) {
             // Unknown is never good news: until a re-audit rewrites it, nothing is collected.
             msg = "The stored audit result can't be read. Re-audit before trusting any verdict.";
@@ -456,7 +464,7 @@ public class MainActivity extends AppCompatActivity {
         } else if ((lastAudit != null && lastAudit.verdict == KeyAudit.Verdict.RISK_HEURISTIC)
                 || riskRecorded) {
             msg = "Key-reuse risk is recorded for this wallet. Review the key details and your rescue destination.";
-            colour = Design.WARN();
+            colour = Design.RED();
         } else if (!err.isEmpty()) {
             // Report the failure we actually had. Wrapping every error in "couldn't reach the audit
             // service" told the user to check their network when the real problem was a local one
@@ -470,6 +478,15 @@ public class MainActivity extends AppCompatActivity {
             msg = "No audit yet. Tap Re-audit to check your keys."; colour = Design.DIM();
         } else if (v == null || !v.ok || (lastAudit != null && !lastAudit.complete)) {
             msg = "The audit is incomplete or out of date. Re-audit before trusting the result.";
+            colour = Design.WARN();
+        } else if (cfg.getLong(Cfg.AUDIT_MULTI) > 0) {
+            // 2+ signatures are never green: the witness archive cannot see every past signature.
+            msg = "⚠ Address signed more than once — not proven safe. " + cfg.getLong(Cfg.AUDIT_MULTI)
+                    + " of your addresses have signed in 2 or more blocks. That is safe only if every "
+                    + "signature used a fresh one-time leaf. The witness archive found no leaf signed "
+                    + "twice, but it cannot see every past signature (nothing before Aug 2024). If this "
+                    + "seed was ever restored with too low a keyuses, run on two devices, or rolled back, "
+                    + "treat it as re-used and move the funds to a brand-new seed.";
             colour = Design.WARN();
         } else {
             msg = "No known key reuse was found in the checked keys.";
@@ -593,7 +610,7 @@ public class MainActivity extends AppCompatActivity {
     private View riskCard() {
         final Guardian.Status st = lastStatus != null ? lastStatus : new Guardian.Status();
         final boolean anyRisk = st.atRiskKnown > 0 || st.readyRiskN > 0 || st.pendRiskN > 0;
-        final LinearLayout c = Ui.card(this, st.readyRiskN > 0 ? Design.WARN() : 0);
+        final LinearLayout c = Ui.card(this, st.readyRiskN > 0 ? Design.RED() : 0);
         c.addView(Ui.text(this, "At-risk stakes", Design.TEXT(), 16, true));
 
         String detail;
@@ -786,9 +803,11 @@ public class MainActivity extends AppCompatActivity {
             final LinearLayout row = Ui.row(this);
             row.addView(Ui.text(this, "#" + r.index, Design.TEXT(), 12, true));
             String verdict = r.reused ? "  RE-USED ×" + r.reuseCount
-                    : r.risk ? "  AT RISK" : r.checked ? "  No known reuse" : "  Not fully checked";
+                    : r.risk ? "  AT RISK" : !r.checked ? "  Not fully checked"
+                    : r.multiSigned() ? "  USED ×" + r.sigs : "  No known reuse";
             row.addView(Ui.text(this, verdict,
-                    r.reused ? Design.RED() : r.risk || !r.checked ? Design.WARN() : Design.TEXT(), 12, true));
+                    r.reused || r.risk ? Design.RED()
+                            : !r.checked || r.multiSigned() ? Design.WARN() : Design.TEXT(), 12, true));
             c.addView(Ui.text(this, (r.family == KeyAudit.Family.CLASSIC ? "Classic · counter "
                     : r.family == KeyAudit.Family.BLOCK ? "Block · leaf position " : "Unknown key type · ")
                     + r.local, Design.DIM(), 11, false));
@@ -864,7 +883,7 @@ public class MainActivity extends AppCompatActivity {
                 final View sp = new View(this);
                 sp.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 8), 1));
                 amtRow.addView(sp);
-                amtRow.addView(Ui.pill(this, "reused payout", Design.WARN()));
+                amtRow.addView(Ui.pill(this, "reused payout", Design.RED()));
             }
             info.addView(amtRow);
 

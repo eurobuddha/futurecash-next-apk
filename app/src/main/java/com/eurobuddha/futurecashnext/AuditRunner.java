@@ -128,6 +128,7 @@ public final class AuditRunner {
                 }
 
                 audit.store(atRisk, keys, complete, badAddr, badCount);
+                cfg.set(Cfg.AUDIT_MULTI, String.valueOf(result.multiSigned));
                 cfg.set(Cfg.AUDIT_LAST_ERR, "");
                 cb.onDone(result, tip);
             }
